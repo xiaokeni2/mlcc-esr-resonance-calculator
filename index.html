@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MLCC ESR &amp; Self-Resonance Calculator | Impedance-Frequency Curve</title>
+<meta name="description" content="Free online MLCC calculator: enter capacitance, ESR and ESL to get self-resonant frequency (SRF), an impedance-vs-frequency curve with capacitive, resonant and inductive regions, Q factor, and two-capacitor parallel comparison. RF tool by BRIDZA.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "MLCC ESR & Self-Resonance Calculator",
+      "url": "https://xiaokeni2.github.io/mlcc-esr-resonance-calculator/",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Any",
+      "author": { "@type": "Organization", "name": "BRIDZA", "url": "https://rf.bridza.com/" },
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "description": "Enter capacitance, ESR and ESL to compute self-resonant frequency, plot the impedance-frequency curve with capacitive/resonant/inductive regions, evaluate Q, and compare two capacitors in parallel. Free online RF calculator by BRIDZA."
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is self-resonant frequency (SRF) of a capacitor?",
+          "acceptedAnswer": { "@type": "Answer", "text": "A real capacitor is a series RLC circuit: C in series with ESR and ESL. SRF is the frequency where capacitive and inductive reactance cancel, SRF = 1/(2*pi*sqrt(L*C)). At SRF the impedance is minimum and equals ESR; below SRF the part is capacitive, above it the ESL dominates and the part behaves as an inductor." }
+        },
+        {
+          "@type": "Question",
+          "name": "Why does the impedance curve of a decoupling capacitor show a peak when two capacitors are paralleled?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Between the SRF of the larger capacitor and the SRF of the smaller one, the large capacitor is already inductive while the small one is still capacitive. The inductive branch and capacitive branch form a parallel resonant tank, producing an anti-resonance impedance peak. Choosing values and case sizes so the peaks overlap with wide, low-impedance valleys is the core of decoupling network design." }
+        },
+        {
+          "@type": "Question",
+          "name": "How is Q factor defined for a capacitor?",
+          "acceptedAnswer": { "@type": "Answer", "text": "For a series RLC capacitor, Q at a given frequency is the magnitude of the reactance divided by the ESR: Q = |X|/ESR. Below SRF, X is capacitive and Q = 1/(2*pi*f*C*ESR); above SRF, X is inductive and Q = 2*pi*f*L/ESR. At SRF the reactance is zero, so Q as a figure of merit is normally quoted well below SRF or as the datasheet Q at the operating frequency." }
+        },
+        {
+          "@type": "Question",
+          "name": "Why is a smaller case size often better for high-frequency decoupling?",
+          "acceptedAnswer": { "@type": "Answer", "text": "ESL is dominated by the termination geometry and the mounting loops. Smaller cases (0201, 01005) shorten the current path and reduce both the internal termination inductance and the sensitivity to pad layout, pushing the SRF higher and lowering the impedance floor above SRF. Two 0402 capacitors in parallel often outperform one 0805 of the same total capacitance at high frequency." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does DC bias change the SRF?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes, indirectly. Class 2 dielectrics (X5R, X7R) lose effective capacitance under DC bias - commonly 40-60% at rated voltage - and since SRF scales with 1/sqrt(C), the biased SRF rises by up to about sqrt(2). High-Q Class 1 C0G/NP0 parts are essentially bias-free, which is one reason they are preferred in RF signal paths." }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --cyan: #39c5cf;
+    --ok: #3fb950;
+    --warn: #d29922;
+    --error: #f85149;
+    --purple: #bc8cff;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    line-height: 1.55;
+    padding: 0 16px;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  header { padding: 20px 0 8px; border-bottom: 1px solid var(--border); }
+  header .brand { color: var(--accent); font-family: var(--mono); font-size: 14px; letter-spacing: 1px; text-transform: uppercase; }
+  h1 { font-size: 24px; margin: 12px 0 6px; color: #f0f6fc; }
+  .intro { color: var(--muted); font-size: 15px; margin-bottom: 8px; }
+  main { padding: 20px 0 32px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); padding: 20px; margin-bottom: 20px; }
+  .panel h2 { font-size: 16px; color: var(--accent); margin-bottom: 14px; font-weight: 600; }
+  .panel h3 { font-size: 14px; color: #f0f6fc; margin: 14px 0 6px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+  @media (max-width: 620px) { .grid, .grid3 { grid-template-columns: 1fr; } }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .field input, .field select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+    padding: 10px 12px;
+    outline: none;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent); }
+  .field .unit { color: var(--muted); font-size: 12px; font-family: var(--mono); margin-top: 4px; display: block; }
+  .preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 2px; }
+  .preset-row button {
+    background: var(--bg); border: 1px solid var(--border); color: var(--accent);
+    font-family: var(--mono); font-size: 13px; padding: 7px 12px; cursor: pointer;
+  }
+  .preset-row button:hover { border-color: var(--accent); }
+  .results { margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--border); }
+  .results .metric { font-family: var(--mono); font-size: 14px; margin: 4px 0; }
+  .results .metric b { color: var(--accent); font-weight: 600; font-size: 17px; }
+  .results .metric b.ok { color: var(--ok); }
+  .results .metric b.warn { color: var(--warn); }
+  .results .metric b.bad { color: var(--error); }
+  .results .metric b.cy { color: var(--cyan); }
+  .note { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .tag { display: inline-block; font-family: var(--mono); font-size: 11px; padding: 2px 8px; border: 1px solid var(--border); color: var(--muted); margin-right: 6px; }
+  .cap-tag { color: var(--accent); border-color: var(--accent); }
+  .res-tag { color: var(--ok); border-color: var(--ok); }
+  .ind-tag { color: var(--warn); border-color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 13px; }
+  th, td { border: 1px solid var(--border); padding: 7px 9px; text-align: left; }
+  th { color: var(--accent); font-weight: 600; background: rgba(88,166,255,0.06); }
+  td { color: var(--text); }
+  td.mono, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .svg-box { margin-top: 6px; }
+  .svg-box svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+  .legend span::before { content: ""; display: inline-block; width: 18px; height: 3px; margin-right: 6px; vertical-align: middle; background: currentColor; }
+  ul { margin: 8px 0 8px 20px; }
+  li { margin-bottom: 5px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  footer { border-top: 1px solid var(--border); padding: 18px 0 30px; color: var(--muted); font-size: 13px; }
+  footer .links { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  .mode-row { display: flex; gap: 16px; align-items: center; margin-bottom: 12px; font-size: 14px; }
+  .mode-row label { cursor: pointer; color: var(--text); }
+  .mode-row input { accent-color: var(--accent); }
+  #cap2Group { border-top: 1px dashed var(--border); margin-top: 14px; padding-top: 14px; display: none; }
+  #cap2Group h3 { margin-top: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand">BRIDZA RF TOOLKIT</div>
+  <h1>MLCC ESR &amp; Self-Resonance Calculator</h1>
+  <p class="intro">Enter capacitance, ESR and ESL to see the self-resonant frequency, a full impedance-frequency curve split into capacitive, resonant and inductive regions, Q at your operating frequency - and optionally compare two paralleled capacitors with their anti-resonance peak.</p>
+</header>
+<main>
+  <div class="panel">
+    <h2>1. Capacitor Model Inputs</h2>
+    <div class="mode-row">
+      <label><input type="radio" name="mode" id="mode1" value="single" checked> Single capacitor</label>
+      <label><input type="radio" name="mode" id="mode2" value="parallel"> Two capacitors in parallel</label>
+    </div>
+    <div class="grid3">
+      <div class="field">
+        <label for="c1">Capacitance C1</label>
+        <input type="number" id="c1" value="100000" min="0.01" step="any">
+        <span class="unit">pF (100000 pF = 100 nF)</span>
+      </div>
+      <div class="field">
+        <label for="esr1">ESR1</label>
+        <input type="number" id="esr1" value="30" min="0.001" step="any">
+        <span class="unit">m&Omega;</span>
+      </div>
+      <div class="field">
+        <label for="esl1">ESL1</label>
+        <input type="number" id="esl1" value="0.5" min="0.01" step="any">
+        <span class="unit">nH</span>
+      </div>
+    </div>
+    <div id="cap2Group">
+      <h3>Capacitor 2 (paralleled)</h3>
+      <div class="grid3">
+        <div class="field">
+          <label for="c2">Capacitance C2</label>
+          <input type="number" id="c2" value="10" min="0.01" step="any">
+          <span class="unit">pF</span>
+        </div>
+        <div class="field">
+          <label for="esr2">ESR2</label>
+          <input type="number" id="esr2" value="80" min="0.001" step="any">
+          <span class="unit">m&Omega;</span>
+        </div>
+        <div class="field">
+          <label for="esl2">ESL2</label>
+          <input type="number" id="esl2" value="0.35" min="0.01" step="any">
+          <span class="unit">nH</span>
+        </div>
+      </div>
+    </div>
+    <div class="field" style="margin-top:14px; max-width:320px;">
+      <label for="fop">Operating frequency (for Q &amp; reactance)</label>
+      <input type="number" id="fop" value="1" min="0.001" step="any">
+      <span class="unit">MHz</span>
+    </div>
+    <div class="preset-row">
+      <span class="tag">PRESETS</span>
+      <button id="p1">100 nF X7R decoupling</button>
+      <button id="p2">10 &micro;F X5R bulk</button>
+      <button id="p3">10 pF C0G high-Q</button>
+      <button id="p4">47 pF NP0 + 100 nF parallel</button>
+    </div>
+    <div class="results">
+      <div class="metric">Self-resonant frequency <b id="rSrf">-</b> &nbsp; <span id="rZone" class="tag"></span></div>
+      <div class="metric">Impedance at SRF (min) = ESR <b id="rZmin">-</b></div>
+      <div class="metric">At operating frequency: |Z| <b id="rZop">-</b> &middot; Q <b id="rQ">-</b> &middot; X <b id="rX">-</b></div>
+      <div id="cmpResults" style="display:none">
+        <div class="metric">Cap2 SRF <b id="rSrf2">-</b></div>
+        <div class="metric">Parallel anti-resonance peak <b id="rArf">-</b> &nbsp;|Z| peak <b id="rZpk">-</b></div>
+        <div class="note" id="arNote"></div>
+      </div>
+      <div class="note" id="zoneNote"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>2. Impedance vs Frequency (log-log)</h2>
+    <div class="svg-box" id="svgBox"></div>
+    <div class="legend">
+      <span style="color:var(--accent)" id="lg1">C1 capacitive region</span>
+      <span style="color:var(--ok)">resonance zone</span>
+      <span style="color:var(--warn)" id="lgInd">inductive region</span>
+      <span style="color:var(--cyan)" id="lgPar" title="parallel result">C1&#8214;C2 parallel |Z|</span>
+      <span style="color:var(--purple);display:none" id="lg2">C2 curve</span>
+    </div>
+    <p class="note">Solid curves show each capacitor's series impedance; the cyan curve shows the magnitude of the parallel combination. The colored regions mark the capacitive half (blue), the &plusmn;15% zone around SRF (green) and the inductive half (amber). Hover points on the curve for exact values.</p>
+  </div>
+  <div class="panel">
+    <h2>3. Formulas Used</h2>
+    <table>
+      <tr><th>Quantity</th><th>Formula</th><th>Notes</th></tr>
+      <tr><td>Self-resonant frequency</td><td class="mono">SRF = 1 / (2&pi;&radic;(L&middot;C))</td><td class="mono">quick form: SRF(MHz) &asymp; 5033 / &radic;(C(pF)&middot;L(nH))</td></tr>
+      <tr><td>Capacitive reactance</td><td class="mono">X_C = 1 / (2&pi;fC)</td><td>dominates below SRF</td></tr>
+      <tr><td>Inductive reactance</td><td class="mono">X_L = 2&pi;fL</td><td>dominates above SRF</td></tr>
+      <tr><td>Series impedance</td><td class="mono">|Z| = &radic;(ESR&sup2; + (X_L &minus; X_C)&sup2;)</td><td>minimum = ESR at SRF</td></tr>
+      <tr><td>Q at frequency f</td><td class="mono">Q = |X| / ESR</td><td>quoted away from SRF</td></tr>
+      <tr><td>Parallel of two caps</td><td class="mono">Z_p = Z_1&middot;Z_2 / (Z_1 + Z_2)</td><td>complex arithmetic, not C1+C2</td></tr>
+    </table>
+    <h3>Typical ESL by case size (mounted, general guidance)</h3>
+    <table>
+      <tr><th>Case</th><th>Typical ESL</th><th>Comment</th></tr>
+      <tr><td>01005</td><td class="mono">&asymp;0.25 nH</td><td>shortest current path</td></tr>
+      <tr><td>0201</td><td class="mono">&asymp;0.3-0.4 nH</td><td>common for RF high-Q parts</td></tr>
+      <tr><td>0402</td><td class="mono">&asymp;0.4-0.6 nH</td><td>sensitive to pad layout</td></tr>
+      <tr><td>0603 / 0805</td><td class="mono">&asymp;0.6-1.0 nH</td><td>via placement adds 0.2-0.5 nH</td></tr>
+      <tr><td>1206+</td><td class="mono">&asymp;1.0-2.0 nH</td><td>bulk parts; SRF well below 100 MHz</td></tr>
+    </table>
+    <h3>Reading the result</h3>
+    <ul>
+      <li><b>Below SRF</b> the capacitor blocks DC and passes RF as designed - matching, coupling and resonance live here.</li>
+      <li><b>Near SRF</b> the part is a pure resistor of value ESR - this is where decoupling is most effective.</li>
+      <li><b>Above SRF</b> the part is a small inductor - impedance rises 20 dB/decade and the "capacitor" stops shunting.</li>
+      <li><b>Two paralleled capacitors</b> create an anti-resonance peak between their SRFs; spread values deliberately (e.g. 10 &micro;F + 100 nF + 10 pF) or use same-value pairs to keep the valley wide.</li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <h2>4. FAQ</h2>
+    <h3>What is self-resonant frequency (SRF)?</h3>
+    <p>The frequency where C and ESL cancel, SRF = 1/(2&pi;&radic;(LC)). At SRF the impedance minimum equals ESR; below SRF the part is capacitive, above it inductive - bypass and matching effectiveness collapse past that point.</p>
+    <h3>Why does a parallel pair show an impedance peak?</h3>
+    <p>Between the two SRFs the larger capacitor is already inductive while the smaller one is still capacitive, forming a parallel tank - the anti-resonance peak. Choose value/size combinations to control where that peak lands.</p>
+    <h3>How is Q defined?</h3>
+    <p>Q = |X|/ESR at the frequency of interest: below SRF, Q = 1/(2&pi;fC&middot;ESR); above SRF, Q = 2&pi;fL/ESR. Datasheet Q for RF grades is quoted at the operating frequency, well below SRF.</p>
+    <h3>Why are smaller cases better at high frequency?</h3>
+    <p>ESL is dominated by termination geometry and mounting loops. Smaller cases shorten the current path, push SRF up and lower the impedance floor above SRF - two 0402 parts often beat one 0805 of equal capacitance.</p>
+    <h3>Does DC bias move the SRF?</h3>
+    <p>Indirectly: Class 2 parts lose effective capacitance under bias (often 40-60% at rated voltage), which raises the biased SRF by up to about sqrt(2). C0G/NP0 parts are essentially bias-free.</p>
+  </div>
+</main>
+<footer>
+  <div>&copy; 2026 BRIDZA &middot; Free engineering tool, runs entirely in your browser. Manufacturer references (Murata GQM/GJM, TDK, Samsung high-Q grades) are public selection references only - no agency relationship implied.</div>
+  <div class="links">
+    <a href="https://rf.bridza.com/">BRIDZA RF Home</a>
+    <a href="https://rf.bridza.com/products/mlcc-capacitors.html">MLCC Selection Guide</a>
+    <a href="https://rf.bridza.com/products/mlcc-vs-film-capacitor.html">MLCC vs Film vs Mica</a>
+    <a href="https://rf.bridza.com/resources/calculators/">All Calculators</a>
+    <a href="https://xiaokeni2.github.io/phase-noise-jitter-converter/">Phase Noise / Jitter Converter</a>
+    <a href="https://xiaokeni2.github.io/s-parameter-conversion-calculator/">S-Parameter Converter</a>
+    <a href="https://xiaokeni2.github.io/group-delay-calculator/">Group Delay Calculator</a>
+  </div>
+</footer>
+</div>
+<script>
+(function(){
+  var FMIN = 1e5, FMAX = 1e10, N = 300;
+  var $ = function(id){ return document.getElementById(id); };
+  var _X = function(f){ return 0; }, _Y = function(z){ return 0; }; // hoisted for polyline
+  var PL = 64, PR = 730, PT = 18, PB = 352; // svg plot box (viewBox 0 0 760 420)
+
+  function fmtSI(v, unit){
+    if (!isFinite(v)) return '-';
+    var a = [[1e9,'G'],[1e6,'M'],[1e3,'k'],[1,''],[1e-3,'m'],[1e-6,'u'],[1e-9,'n'],[1e-12,'p']];
+    for (var i=0;i<a.length;i++){
+      if (Math.abs(v) >= a[i][0]){
+        var s = (v/a[i][0]);
+        var d = s >= 100 ? 0 : (s >= 10 ? 1 : 2);
+        return s.toFixed(d) + ' ' + a[i][1] + unit;
+      }
+    }
+    return v.toExponential(2) + ' ' + unit;
+  }
+  function xc(C,f){ return 1/(2*Math.PI*f*C); }
+  function xl(L,f){ return 2*Math.PI*f*L; }
+  function zser(C,L,R,f){
+    var x = xl(L,f) - xc(C,f);
+    return { re: R, im: x, mag: Math.sqrt(R*R + x*x) };
+  }
+  function zpar(z1,z2){
+    // z1*z2/(z1+z2), complex
+    var den = { re: z1.re+z2.re, im: z1.im+z2.im };
+    var num = { re: z1.re*z2.re - z1.im*z2.im, im: z1.re*z2.im + z1.im*z2.re };
+    var dd = den.re*den.re + den.im*den.im;
+    return { re: (num.re*den.re + num.im*den.im)/dd, im: (num.im*den.re - num.re*den.im)/dd,
+             mag: Math.sqrt(num.re*num.re+num.im*num.im)/Math.sqrt(dd) };
+  }
+  function srf(C,L){ return 1/(2*Math.PI*Math.sqrt(L*C)); }
+
+  function scan(C,L,R){
+    var pts = [];
+    for (var i=0;i<=N;i++){
+      var f = FMIN * Math.pow(FMAX/FMIN, i/N);
+      pts.push({ f: f, z: zser(C,L,R,f) });
+    }
+    return pts;
+  }
+
+  function val(id){ var v = parseFloat($(id).value); return isFinite(v) ? v : NaN; }
+
+  function render(){
+    var C1 = val('c1'), R1 = val('esr1'), L1 = val('esl1'), fop = val('fop')*1e6;
+    var parallel = $('mode2').checked;
+    var C2 = val('c2'), R2 = val('esr2'), L2 = val('esl2');
+    if (!(C1>0 && R1>0 && L1>0 && fop>0) || (parallel && !(C2>0 && R2>0 && L2>0))){
+      $('rSrf').textContent = 'Invalid input'; $('rSrf').className = '';
+      $('svgBox').innerHTML = '<p class="note">Check inputs: all values must be positive numbers.</p>';
+      return;
+    }
+    var s1 = srf(C1,L1);
+    $('rSrf').textContent = fmtSI(s1,'Hz');
+    $('rZmin').textContent = fmtSI(R1,'ohm');
+    // zone classification at fop
+    var ratio = fop/s1, zone, zn;
+    if (ratio < 0.85){ zone='cap'; zn='C1 is capacitive at the operating frequency.'; }
+    else if (ratio <= 1.18){ zone='res'; zn='C1 sits near its resonance - |Z| is minimal and purely resistive (ESR).'; }
+    else { zone='ind'; zn='C1 is above SRF: it behaves as an inductor of about '+fmtSI(L1,'H')+'.'; }
+    var zt = $('rZone'); zt.textContent = zone==='cap' ? 'CAPACITIVE' : (zone==='res' ? 'NEAR RESONANCE' : 'INDUCTIVE');
+    zt.className = 'tag ' + (zone==='cap' ? 'cap-tag' : (zone==='res' ? 'res-tag' : 'ind-tag'));
+    $('zoneNote').textContent = zn;
+    var z1op = zser(C1,L1,R1,fop);
+    $('rZop').textContent = fmtSI(z1op.mag,'ohm');
+    var q1 = Math.abs(z1op.im)/R1;
+    var qe = $('rQ'); qe.textContent = q1.toFixed(1);
+    qe.className = q1>=100 ? 'ok' : (q1>=20 ? 'warn' : 'bad');
+    $('rX').textContent = fmtSI(Math.abs(z1op.im),'ohm') + (z1op.im<0 ? ' (capacitive)' : ' (inductive)');
+
+    // curves
+    var pts1 = scan(C1,L1,R1);
+    var curves = [{ pts: pts1, colorVar: 1 }];
+    var zpk = null, arf = NaN, s2 = NaN;
+    if (parallel){
+      s2 = srf(C2,L2);
+      var pts2 = scan(C2,L2,R2);
+      var par = [];
+      var best = 0;
+      for (var i=0;i<=N;i++){
+        var zp = zpar(pts1[i].z, pts2[i].z);
+        par.push({ f: pts1[i].f, z: zp });
+        if (zp.mag > best){ best = zp.mag; arf = pts1[i].f; }
+      }
+      zpk = best;
+      curves.push({ pts: pts2, colorVar: 2 });
+      curves.push({ pts: par, colorVar: 0 });
+      $('cmpResults').style.display = '';
+      $('lg2').style.display = ''; $('lgPar').style.display = '';
+      $('rSrf2').textContent = fmtSI(s2,'Hz');
+      $('rArf').textContent = fmtSI(arf,'Hz');
+      $('rZpk').textContent = fmtSI(zpk,'ohm');
+      $('arNote').textContent = 'Between ' + fmtSI(Math.min(s1,s2),'Hz') + ' and ' + fmtSI(Math.max(s1,s2),'Hz') +
+        ' the two branches form a parallel tank; the ' + fmtSI(zpk,'ohm') + ' peak can leave a supply rail unprotected there - spread values or add a third decade.';
+    } else {
+      $('cmpResults').style.display = 'none';
+      $('lg2').style.display = 'none'; $('lgPar').style.display = 'none';
+    }
+
+    drawSVG(curves, [s1,s2], arf, fop);
+  }
+
+  function drawSVG(curves, srfs, arf, fop){
+    var zmin = Infinity, zmax = 0;
+    curves.forEach(function(c){ c.pts.forEach(function(p){ var m=p.z.mag; if (m<zmin) zmin=m; if (m>zmax) zmax=m; }); });
+    if (!isFinite(zmin) || zmax<=0){ return; }
+    var ymin = Math.pow(10, Math.floor(Math.log10(zmin))-0.15);
+    var ymax = Math.pow(10, Math.ceil(Math.log10(zmax))+0.15);
+    var X = function(f){ return PL + (Math.log10(f)-Math.log10(FMIN))/(Math.log10(FMAX)-Math.log10(FMIN))*(PR-PL); };
+    var Y = function(z){ return PB - (Math.log10(z)-Math.log10(ymin))/(Math.log10(ymax)-Math.log10(ymin))*(PB-PT); };
+    _X = X; _Y = Y;
+    var W = 760, H = 420;
+    var s = '<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" style="background:var(--bg)">';
+    s += '<rect x="'+PL+'" y="'+PT+'" width="'+(PR-PL)+'" height="'+(PB-PT)+'" fill="#0d1117" stroke="#30363d"/>';
+    // x grid: decades
+    for (var d=5; d<=10; d++){
+      var f = Math.pow(10,d), x = X(f);
+      s += '<line x1="'+x+'" y1="'+PT+'" x2="'+x+'" y2="'+PB+'" stroke="#21262d"/>';
+      var lab = d>=9 ? (d===9?'1G':'10G') : (d>=6 ? (d===6?'1M':(d===7?'10M':'100M')) : (d===5?'100k':(d===8?'1G':'')));
+      s += '<text x="'+x+'" y="'+(PB+16)+'" fill="#8b949e" font-size="11" text-anchor="middle" font-family="monospace">'+lab+'</text>';
+    }
+    // y grid: decades
+    for (var e=Math.floor(Math.log10(ymin)); e<=Math.ceil(Math.log10(ymax)); e++){
+      var z = Math.pow(10,e), y = Y(z);
+      if (y<PT-2 || y>PB+2) continue;
+      s += '<line x1="'+PL+'" y1="'+y+'" x2="'+PR+'" y2="'+y+'" stroke="#21262d"/>';
+      s += '<text x="'+(PL-6)+'" y="'+(y+4)+'" fill="#8b949e" font-size="11" text-anchor="end" font-family="monospace">'+fmtSI(z,'')+'</text>';
+    }
+    s += '<text x="18" y="'+(PT+8)+'" fill="#8b949e" font-size="11" font-family="monospace">|Z|</text>';
+    s += '<text x="'+(PR-4)+'" y="'+(PB+16)+'" fill="#8b949e" font-size="11" text-anchor="end" font-family="monospace">f</text>';
+
+    // curve drawing with 3-zone coloring for var 1, single color otherwise
+    curves.forEach(function(c){
+      var pts = c.pts;
+      if (c.colorVar === 1){
+        var srf1 = srfs[0];
+        var segs = { cap: [], res: [], ind: [] };
+        pts.forEach(function(p){
+          var r = p.f/srf1;
+          var seg = r < 0.85 ? 'cap' : (r <= 1.18 ? 'res' : 'ind');
+          segs[seg].push(X(p.f).toFixed(1)+','+Y(p.z.mag).toFixed(1));
+        });
+        var colmap = { cap:'#58a6ff', res:'#3fb950', ind:'#d29922' };
+        ['cap','res','ind'].forEach(function(k){
+          if (segs[k].length > 1){
+            s += '<polyline points="'+segs[k].join(' ')+'" fill="none" stroke="'+colmap[k]+'" stroke-width="2"/>';
+          }
+        });
+        // SRF marker
+        var ys = Y(srf1);
+        s += '<line x1="'+X(srf1)+'" y1="'+PT+'" x2="'+X(srf1)+'" y2="'+PB+'" stroke="#3fb950" stroke-dasharray="4 3" opacity="0.7"/>';
+        s += '<circle cx="'+X(srf1)+'" cy="'+ys+'" r="4.5" fill="#3fb950"><title>SRF = '+fmtSI(srf1,'Hz')+', |Z| = ESR</title></circle>';
+      } else if (c.colorVar === 2){
+        s += polyline(c.pts, '#bc8cff', 1.6, 28);
+        s += '<line x1="'+X(srfs[1])+'" y1="'+PT+'" x2="'+X(srfs[1])+'" y2="'+PB+'" stroke="#bc8cff" stroke-dasharray="4 3" opacity="0.6"/>';
+        var p2srf = c.pts.filter(function(p){ return p.f <= srfs[1]; }).pop();
+        if (p2srf) s += '<circle cx="'+X(srfs[1])+'" cy="'+Y(p2srf.z.mag)+'" r="4" fill="#bc8cff"><title>C2 SRF = '+fmtSI(srfs[1],'Hz')+'</title></circle>';
+      } else {
+        s += polyline(c.pts, '#39c5cf', 2.6, 24);
+        if (isFinite(arf)){
+          var pk = c.pts.reduce(function(a,p){ return (p.f===arf)?p:a; });
+          s += '<line x1="'+X(arf)+'" y1="'+PT+'" x2="'+X(arf)+'" y2="'+PB+'" stroke="#f85149" stroke-dasharray="2 4" opacity="0.7"/>';
+          s += '<circle cx="'+X(arf)+'" cy="'+Y(pk.z.mag)+'" r="4.5" fill="#f85149"><title>Anti-resonance '+fmtSI(arf,'Hz')+', |Z| peak '+fmtSI(pk.z.mag,'ohm')+'</title></circle>';
+        }
+      }
+    });
+    // operating frequency marker
+    if (fop >= FMIN && fop <= FMAX){
+      s += '<line x1="'+X(fop)+'" y1="'+PT+'" x2="'+X(fop)+'" y2="'+PB+'" stroke="#8b949e" stroke-dasharray="1 3" opacity="0.8"/>';
+      s += '<text x="'+X(fop)+'" y="'+(PT-4)+'" fill="#8b949e" font-size="10" text-anchor="middle" font-family="monospace">f_op</text>';
+    }
+    s += '</svg>';
+    $('svgBox').innerHTML = s;
+  }
+
+  function polyline(pts, color, w, hoverEvery){
+    var str = '';
+    var pstr = pts.map(function(p){ return _X(p.f).toFixed(1)+','+_Y(p.z.mag).toFixed(1); }).join(' ');
+    str += '<polyline points="'+pstr+'" fill="none" stroke="'+color+'" stroke-width="'+w+'"/>';
+    for (var i=0;i<pts.length;i+=hoverEvery){
+      str += '<circle cx="'+_X(pts[i].f).toFixed(1)+'" cy="'+_Y(pts[i].z.mag).toFixed(1)+'" r="3" fill="transparent" stroke="transparent"><title>f='+fmtSI(pts[i].f,'Hz')+', |Z|='+fmtSI(pts[i].z.mag,'ohm')+'</title></circle>';
+    }
+    return str;
+  }
+
+  // presets
+  function setMode(parallel){
+    $('mode'+(parallel?'2':'1')).checked = true;
+    $('cap2Group').style.display = parallel ? '' : 'none';
+  }
+  $('p1').onclick = function(){ setMode(false); $('c1').value=100000; $('esr1').value=30; $('esl1').value=0.5; $('fop').value=1; render(); };
+  $('p2').onclick = function(){ setMode(false); $('c1').value=1e7; $('esr1').value=5; $('esl1').value=1.2; $('fop').value=0.5; render(); };
+  $('p3').onclick = function(){ setMode(false); $('c1').value=10; $('esr1').value=80; $('esl1').value=0.35; $('fop').value=1000; render(); };
+  $('p4').onclick = function(){ setMode(true); $('c1').value=100000; $('esr1').value=30; $('esl1').value=0.5; $('c2').value=47; $('esr2').value=50; $('esl2').value=0.35; $('fop').value=1; render(); };
+  ['mode1','mode2'].forEach(function(id){
+    $(id).addEventListener('change', function(){ $('cap2Group').style.display = this.value==='parallel' ? '' : 'none'; render(); });
+  });
+  ['c1','esr1','esl1','c2','esr2','esl2','fop'].forEach(function(id){
+    $(id).addEventListener('input', render);
+  });
+  render();
+})();
+</script>
+</body>
+</html>
